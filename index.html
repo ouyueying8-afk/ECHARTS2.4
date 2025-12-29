@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KOL话题焦点分布图</title>
+    <!-- 引入ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #FFF9FB;
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+        }
+        #chart-container {
+            width: 100%;
+            height: 100vh;
+            min-height: 600px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 图表容器 -->
+    <div id="chart-container"></div>
+    
+    <script>
+        // 提取Excel表格数据（排除总计行）
+        const topics = ['个人成长', '其他', '养老问题', '情感需求', '生活自由', '社会压力', '经济压力'];
+        const kolTypes = ['现实担忧派-KOL', '谨慎中立派-KOL', '理性支持派-KOL'];
+
+        // 原始数据（对应B2:D8单元格，每个数组代表一个KOL类型的数据）
+        const rawData = [
+            [2, 38, 8, 8, 44, 4, 18],    // 现实担忧派-KOL
+            [3, 124, 7, 6, 57, 4, 21],   // 谨慎中立派-KOL
+            [5, 114, 2, 10, 64, 11, 17]  // 理性支持派-KOL
+        ];
+
+        // 计算每列总和（每个话题焦点的总数）
+        const totalData = [];
+        for (let i = 0; i < rawData[0].length; ++i) {
+            let sum = 0;
+            for (let j = 0; j < rawData.length; ++j) {
+                sum += rawData[j][i];
+            }
+            totalData.push(sum);
+        }
+
+        // 粉红色系配色方案
+        const pinkColors = [
+            '#fef79c',   // 浅粉红
+            'rgba(255, 105, 180, 0.9)',   // 热粉红
+            '#f9d4e5'    // 中紫粉红
+        ];
+
+        // 粉色渐变（用于悬浮效果）
+        const hoverPinkGradients = [
+            {
+                type: 'linear',
+                x: 0, x2: 1, y: 0, y2: 0,
+                colorStops: [
+                    {offset: 0, color: '#fef79c'},
+                    {offset: 1, color: '#fef79c'}
+                ]
+            },
+            {
+                type: 'linear',
+                x: 0, x2: 1, y: 0, y2: 0,
+                colorStops: [
+                    {offset: 0, color: '#f9d4e5'},
+                    {offset: 1, color: 'rgba(255, 20, 147, 0.95)'}
+                ]
+            },
+            {
+                type: 'linear',
+                x: 0, x2: 1, y: 0, y2: 0,
+                colorStops: [
+                    {offset: 0, color: '#f9d4e5'},
+                    {offset: 1, color: '#f9d4e5'}
+                ]
+            }
+        ];
+
+        // 构建系列
+        const series = kolTypes.map((name, sid) => {
+            return {
+                name,
+                type: 'bar',
+                stack: 'total',
+                barWidth: '65%',
+                itemStyle: {
+                    color: pinkColors[sid],
+                    borderColor: '#FF1493',
+                    borderWidth: 1,
+                    borderRadius: [3, 3, 0, 0]
+                },
+                emphasis: {
+                    itemStyle: {
+                        color: hoverPinkGradients[sid],
+                        shadowColor: 'rgba(255, 20, 147, 0.5)',
+                        shadowBlur: 10
+                    }
+                },
+                label: {
+                    show: true,
+                    position: 'inside',
+                    color: '#8B0000',
+                    fontSize: 12,
+                    fontWeight: 'bold',
+                    formatter: (params) => {
+                        const value = rawData[sid][params.dataIndex];
+                        const percent = totalData[params.dataIndex] > 0 
+                            ? (value / totalData[params.dataIndex] * 100).toFixed(1) 
+                            : '0.0';
+                        return `${value}\n(${percent}%)`;
+                    }
+                },
+                data: rawData[sid].map((d, did) => 
+                    totalData[did] <= 0 ? 0 : d / totalData[did]
+                )
+            };
+        });
+
+        // 初始化ECharts
+        document.addEventListener('DOMContentLoaded', function() {
+            const chartDom = document.getElementById('chart-container');
+            const myChart = echarts.init(chartDom);
+            
+            // 图表配置
+            const option = {
+                backgroundColor: '#FFF9FB',
+                title: {
+                    text: 'KOL下话题焦点与观点分布',
+                    left: 'center',
+                    top: '5%',
+                    textStyle: {
+                        color: '#FF0000',
+                        fontSize: 20,
+                        fontWeight: 'bold',
+                        fontFamily: 'Microsoft YaHei'
+                    },
+                    subtext: '数据来源：知乎分析',
+                    subtextStyle: {
+                        color: '#FF69B4',
+                        fontSize: 14
+                    }
+                },
+                legend: {
+                    selectedMode: false,
+                    top: '14%',
+                    textStyle: {
+                        color: '#FF0000',
+                        fontSize: 14
+                    },
+                    itemStyle: {
+                        borderColor: '#FF69B4',
+                        borderWidth: 1
+                    }
+                },
+                tooltip: {
+                    trigger: 'axis',
+                    axisPointer: {
+                        type: 'shadow'
+                    },
+                    backgroundColor: 'rgba(255, 182, 193, 0.95)',
+                    borderColor: '#FF1493',
+                    borderWidth: 1,
+                    textStyle: {
+                        color: '#8B0000',
+                        fontSize: 14
+                    },
+                    formatter: function(params) {
+                        let result = `<div style="font-weight:bold;color:#FF0000;margin-bottom:5px;">${params[0].name}</div>`;
+                        params.forEach(item => {
+                            const value = rawData[item.seriesIndex][item.dataIndex];
+                            const percent = totalData[item.dataIndex] > 0 
+                                ? (value / totalData[item.dataIndex] * 100).toFixed(1) 
+                                : '0.0';
+                            result += `
+                                <div style="display:flex;align-items:center;margin:3px 0;">
+                                    <span style="display:inline-block;width:12px;height:12px;background:${item.color};margin-right:8px;"></span>
+                                    <span>${item.seriesName}: </span>
+                                    <span style="font-weight:bold;margin-left:5px;">${value} (${percent}%)</span>
+                                </div>
+                            `;
+                        });
+                        const total = totalData[params[0].dataIndex];
+                        result += `<hr style="margin:8px 0;border-color:#FF69B4;">
+                                 <div style="font-weight:bold;color:#FF0000;">总计: ${total}</div>`;
+                        return result;
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    top: '25%',
+                    bottom: '10%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    data: topics,
+                    axisLabel: {
+                        color: '#FF0000',
+                        fontSize: 14,
+                        interval: 0,
+                        rotate: 30,
+                        margin: 15
+                    },
+                    axisLine: {
+                        lineStyle: {
+                            color: '#FF69B4'
+                        }
+                    },
+                    axisTick: {
+                        alignWithLabel: true,
+                        lineStyle: {
+                            color: '#FF69B4'
+                        }
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: {
+                        color: '#FF0000',
+                        fontSize: 14,
+                        formatter: function(value) {
+                            return (value * 100).toFixed(0) + '%';
+                        }
+                    },
+                    axisLine: {
+                        lineStyle: {
+                            color: '#FF69B4'
+                        }
+                    },
+                    splitLine: {
+                        lineStyle: {
+                            color: 'rgba(255, 105, 180, 0.2)',
+                            type: 'dashed'
+                        }
+                    },
+                    max: 1.05
+                },
+                series: series,
+                dataZoom: [
+                    {
+                        type: 'inside',
+                        xAxisIndex: 0,
+                        filterMode: 'empty'
+                    },
+                    {
+                        show: true,
+                        xAxisIndex: 0,
+                        type: 'slider',
+                        top: '90%',
+                        height: 20,
+                        borderColor: '#FF69B4',
+                        fillerColor: 'rgba(255, 182, 193, 0.3)',
+                        handleStyle: {
+                            color: '#FF1493'
+                        },
+                        textStyle: {
+                            color: '#FF0000'
+                        }
+                    }
+                ]
+            };
+
+            // 应用配置
+            myChart.setOption(option);
+            
+            // 响应窗口大小变化
+            window.addEventListener('resize', function() {
+                myChart.resize();
+            });
+        });
+    </script>
+</body>
+</html>
